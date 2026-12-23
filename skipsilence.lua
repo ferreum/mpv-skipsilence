@@ -66,10 +66,13 @@
 -- info [<style>]
 --      Show state as osd message. If style is specified, use it instead of
 --      the infostyle option. Defaults to "verbose" if "off".
--- adjust-speed add|multiply|set <n>
+-- adjust-speed add|multiply|set <n> [always]
 --      During silence, adjust the base speed by adding it to n, multiplying
 --      it with n, or setting it to n. This allows changing speed more
 --      reliably than the apply_speed_change option.
+--
+--      If flag `always` is specified, always adjust the speed, even if not
+--      during silence or while script is disabled.
 --
 --      Usage:
 --      - Ensure that apply_speed_change is 'off' (default)
@@ -81,6 +84,16 @@
 --
 --      This is designed such that these bindings still work without
 --      skipsilence being loaded.
+--
+--      Alternatively, specify the `always` flag and omit the native command:
+--
+--          } script-message-to skipsilence adjust-speed multiply 2 always
+--          ] script-message-to skipsilence adjust-speed add 0.1 always
+--          X script-message-to skipsilence adjust-speed set 1 always
+--
+--      This avoids race conditions between silence start and speed adjustment
+--      where the speed sometimes does not get changed. However, this binding
+--      does nothing if skipsilence is not loaded.
 --
 -- User-data (mpv 0.36 and above):
 --
@@ -948,10 +961,10 @@ local function adjust_thresholdDB(change)
     mp.osd_message("silence threshold: "..value.."dB")
 end
 
-local function adjust_speed(method, number_str)
+local function adjust_speed(method, number_str, flag)
     local number = tonumber(number_str)
-    if method ~= "add" and method ~= "multiply" and method ~= "set" or not number then
-        mp.msg.error("invalid arguments; usage: adjust-speed add|multiply|set <number>")
+    if method ~= "add" and method ~= "multiply" and method ~= "set" or not number or flag and flag ~= "always" then
+        mp.msg.error("invalid arguments; usage: adjust-speed add|multiply|set <number> [always]")
         return
     end
 
@@ -965,6 +978,8 @@ local function adjust_speed(method, number_str)
         end
         last_speed_change_time = -1
         check_time()
+    elseif flag == "always" then
+        mp.commandv("no-osd", method, "speed", number_str)
     end
 end
 
